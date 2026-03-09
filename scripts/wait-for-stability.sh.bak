@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Wait until backend and frontend have been healthy for 2 minutes.
+# Phase 2 of deploy verification: "Do the services remain stable after build?"
+# Run this AFTER wait-for-build.sh succeeds.
+# Usage: ./wait-for-stability.sh <env-name>
+# Example: ./wait-for-stability.sh feat/lesson-qa
+#
+# Requires: railway CLI, jq, curl.
+# Run from immersio-opencode-agents (or set SCRIPT_DIR).
+
+set -e
+
+ENV_NAME="${1:-}"
+[ -z "$ENV_NAME" ] && { echo "Usage: $0 <env-name>" >&2; exit 1; }
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+AGENT_REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+STABILITY_SEC="${STABILITY_SEC:-120}"
+POLL_INTERVAL="${POLL_INTERVAL:-10}"
+
+cd "$AGENT_REPO_ROOT"
+railway link --project immersio-feature-development --environment "$ENV_NAME" 2>/dev/null || { echo "Could not link to $ENV_NAME" >&2; exit 1; }
+
+STATUS_JSON=$(railway status --json 2>/dev/null) || { echo "Could not get railway status" >&2; exit 1; }
+
+ENV_ID=$(echo "$STATUS_JSON" | jq -r --arg n "$ENV_NAME" '
+  .environments.edges[]?.node | select((.name | gsub("^\\s+";"") | gsub("\\s+$";"")) == ($n | gsub("^\\s+";"") | gsub("\\s+$";""))) | .id
+' | head -1)
+
+[ -z "$ENV_ID" ] && { echo "Could not find env $ENV_NAME" >&2; exit 1; }
+
+BACKEND_URL=$(echo "$STATUS_JSON" | jq -r --arg eid "$ENV_ID" '
+  .environments.edges[]?.node | select(.id == $eid) | .serviceInstances.edges[]?.node |
+  select(.serviceName == "immersio-backend-nestjs" and (.domains.serviceDomains | length > 0)) |
+  "https://" + .domains.serviceDomains[0].domain
+' | head -1)
+FRONTEND_URL=$(echo "$STATUS_JSON" | jq -r --arg eid "$ENV_ID" '
+  .environments.edges[]?.node | select(.id == $eid) | .serviceInstances.edges[]?.node |
+  select(.serviceName == "immersio-frontend-nextjs" and (.domains.serviceDomains | length > 0)) |
+  "https://" + .domains.serviceDomains[0].domain
+' | head -1)
+
+[ -z "$BACKEND_URL" ] && { echo "Could not find backend URL for $ENV_NAME" >&2; exit 1; }
+[ -z "$FRONTEND_URL" ] && { echo "Could not find frontend URL for $ENV_NAME" >&2; exit 1; }
+
+BACKEND_CHECK="${BACKEND_URL}/api"
+echo "Stability check: backend and frontend must be healthy for ${STABILITY_SEC}s..."
+echo "Backend: $BACKEND_URL  Frontend: $FRONTEND_URL"
+echo ""
+
+stable_seconds=0
+while true; do
+  backend_ok=0
+  frontend_ok=0
+
+  if curl -sf -o /dev/null -w "%{http_code}" --max-time 15 "$BACKEND_CHECK" 2>/dev/null | grep -qE '^200$'; then
+    backend_ok=1
+  fi
+  if curl -sf -o /dev/null -w "%{http_code}" --max-time 15 "$FRONTEND_URL" 2>/dev/null | grep -qE '^200|301|302'; then
+    frontend_ok=1
+  fi
+
+  if [ $backend_ok -eq 0 ] || [ $frontend_ok -eq 0 ]; then
+    echo "STABILITY FAILED: Service unhealthy. Backend=$backend_ok Frontend=$frontend_ok"
+    exit 1
+  fi
+
+  stable_seconds=$((stable_seconds + POLL_INTERVAL))
+  echo "  OK (${stable_seconds}s stable)"
+  if [ $stable_seconds -ge $STABILITY_SEC ]; then
+    echo "All services stable for ${STABILITY_SEC}s. Deploy success."
+    exit 0
+  fi
+  sleep $POLL_INTERVAL
+done

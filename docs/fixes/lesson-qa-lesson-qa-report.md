@@ -1,0 +1,25 @@
+# Lesson QA Report: 课时 1 - Japanese-style Egg Salad Sandwich
+
+## Overall assessment
+The lesson pairs a delicious Japanese-style egg salad sandwich dialog with a good range of drill types (vocabulary, matching, listening, speaking, true/false). The input → recognition → production flow is solid, but the artifacts in the round-trip data create a number of contradictions that block learner trust. Most critical issues are factual; others impact pedagogy (missing introduction, no writing practice), while two UI notes cover how the Lesson QA modal should talk to the instructor.
+
+## Critical issues (must fix before release)
+1. **True/False answer flag is inverted.** The true/false drill `trueOrFalses` item `cmkq31i7e005snyxu507c0fjy` states that the sandwich is wrapped in plastic wrap to hold its shape, which is *true* according to the source dialog (line 170247), and the raw payload reports `true`. However, `drillsById.cmkq31i6y005qnyxuibfgmc09.items[1].normalized.correctAnswer` is `false`, so every learner gets penalized for the correct real-world answer. Update the normalized data to `true` so the UI aligns with the dialog.
+2. **Calorie/protein numbers contradict themselves.** The dialog at line 170239 clearly says “不到300卡有17公克蛋白质”. Yet multiple drills repeat rewrites such as “不到250卡有15公克蛋白质” (speaking drill `cmkq31e270021nyxud5b5j6fi`), “不到200卡有12公克蛋白质” (listening drill `cmkq31gdf0041nyxua7ktyrth` and two speaking drills `cmkq31ig20062nyxuo44u5vtw`, `cmkq31kow0085nyxu1tq1gnta`). The true/false question still references 17g, so learners see conflicting facts depending on the drill. All practice lines should quote “不到300卡有17公克蛋白质” (or the dialog should be edited to match a new number) to keep comprehension consistent.
+
+## Warning issues (review & resolve before polishing)
+1. **Matching question maps words incorrectly.** In the matching drill `cmkq31hc1004xnyxujjmj04ur` item `cmkq31hc4004znyxuq1txzpuv`, “Food preservation method” maps to `冷藏` (reasonable), but “Keep in cold storage” maps to `保鲜膜` (wrong). “Keep in cold storage” should map to `冷藏`, while `保鲜膜` should stay paired with “Packaging or wrapping” (or another unique clue) because it literally means “plastic wrap”. Also, the current set duplicates `包裹` for “Packaging or wrapping” and “Envelop or wrap tightly”, which makes learners guess by elimination; swap one of those clues for a unique target.
+2. **Distractor meaning drift.** The matching prompt “Smoothly blended” maps to `清爽` (refreshing) in drill `cmkq31g2b003gnyxu47sn4xyv`. “Smoothly blended” better matches `绵密` or `搅拌均匀`; `清爽` is about freshness, not texture. Either change the Chinese answer to `绵密` or update the English prompt to “Cool and refreshing” so the pair is semantically tight.
+3. **Lesson title misleads learners.** The lesson is labeled “常见食材 / Common Ingredients” but vocabulary only covers cooking actions (搅拌, 分离, 包裹, 冷藏) and descriptors (绵密, 浓郁, 清爽). If the goal is techniques/descriptions, rename the lesson (e.g., “烹饪动作与食物描述”). If it must stay “Common Ingredients”, swap in ingredient vocabulary early in the dialog assays.
+4. **Cold-store verb mismatch.** The dialog line `170248` says “冷藏一晚”, yet speaking drill `cmkq31g20003enyxuwtzaxcbj` item `cmkq31g28003fnyxuxky34v01` says “冷冻一晚还可以当作明天的点心.” “冷冻” (freeze) introduces a new verb not mentioned elsewhere and contradicts the plan to refrigerate the sandwich. Replace the drill text with “冷藏一晚还可以当作明天的早餐” (or at least keep “冷藏”).
+5. **Writing activity missing.** The lesson metadata advertises `writingAdvisor` as an available drill, but the lesson does not include any writing practice. Add a short writing prompt (e.g., “用中文描述制作这个三明治的步骤”) to reinforce productive skills and honor the advertised four-skill coverage.
+6. **No introduction or objectives.** The lesson’s `introduction` field is empty, so learners have no stated goals or context. Add a bilingual introduction that previews the sandwich, calorie/protein facts, and the verbs/descriptors to be practiced.
+
+## UI note for Lesson QA modal (ModalLessonQASuggestions)
+- Level-set that the modal is for instructors, not developers: show only human-friendly labels (lesson title, drill names, optional translation) in the modal content instead of verbose node IDs. The QA modal should surface the same labels the lesson editor already uses so instructors can immediately locate the problematic text. Reserve IDs for hidden metadata (anchors, apply payloads) and **never render them inside the modal body**.
+
+## Next steps
+1. Normalize the dataset: update the normalized fields, prompts, and matching answers to the corrected values above and ensure the dialog text, clues, and titles all agree on the same facts.
+2. Add the missing writing prompt and lesson introduction in both languages so the lesson fulfills its advertised scope.
+3. Adjust the QA modal UI to hide node IDs and display only readable names/labels, and keep IDs inside the anchor metadata passed to the backend for apply actions.
+4. Once the data/UI changes are in place, rerun a Lesson QA review to ensure the modal now reports accurate, consistent facts and the matches make sense semantically.

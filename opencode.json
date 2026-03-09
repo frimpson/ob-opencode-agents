@@ -1,0 +1,64 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "enabled_providers": ["opencode", "openrouter", "zai-anthropic"],
+  "model": "opencode/gpt-5.1-codex-mini",
+  "small_model": "zai-anthropic/glm-4.7",
+  "agent": {
+    "plan": {
+      "model": "opencode/gpt-5.1-codex-mini"
+    },
+    "build": {
+      "model": "zai-anthropic/glm-5"
+    },
+    "reviewer": {
+      "model": "opencode/claude-sonnet-4-6"
+    }
+  },
+  "permission": {
+    "external_directory": {
+      "/Users/jacobstone/immersio/immysrc/**": "allow"
+    }
+  },
+  "provider": {
+    "opencode": {
+      "options": {
+        "apiKey": "{env:OPENCODE_API_KEY}"
+      }
+    },
+    "zai-anthropic": {
+      "npm": "@ai-sdk/anthropic",
+      "name": "Z.AI (Anthropic-compatible)",
+      "options": {
+        "baseURL": "https://api.z.ai/api/anthropic/v1",
+        "apiKey": "{env:ZAI_API_KEY}"
+      },
+      "models": {
+        "glm-5": {
+          "name": "GLM-5"
+        },
+        "glm-4.7": {
+          "name": "GLM-4.7"
+        }
+      }
+    },
+    "openrouter": {
+      "npm": "@openrouter/ai-sdk-provider",
+      "name": "OpenRouter",
+      "options": {
+        "apiKey": "{env:OPENROUTER_API_KEY}"
+      },
+      "models": {
+        "google/gemini-3-flash-preview": { "name": "Gemini 3 Flash" },
+        "qwen/qwen3-coder": { "name": "Qwen3 Coder 480B A35B" },
+        "qwen/qwen3.5-397b-a17b": { "name": "Qwen3.5 397B A17B" },
+        "qwen/qwen3.5-plus": { "name": "Qwen3.5 Plus (Optimized)" },
+        "qwen/qwen3.5-122b-a10b": { "name": "Qwen3.5 122B A10B" },
+        "qwen/qwen3.5-35b-a3b": { "name": "Qwen3.5 35B A3B" },
+        "deepseek/deepseek-chat-v3.1": { "name": "DeepSeek V3.1" },
+        "qwen/qwen3.5-flash-02-23": { "name": "Qwen3.5 Flash 02-23" },
+        "deepseek/deepseek-v3.2-exp": { "name": "DeepSeek V3.2 Experimental" },
+        "deepseek/deepseek-r1": { "name": "DeepSeek R1" }
+      }
+    }
+  }
+}
